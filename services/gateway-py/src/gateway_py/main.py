@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as _dt
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -80,7 +81,11 @@ async def _lifespan(app: FastAPI):
         await rbac.ensure_platform_admin()
     except Exception as seed_err:
         print(f"[Startup] 平台账号种子失败(不阻断启动): {seed_err}")
-    await _sync_product_knowledge_on_startup()
+    # HF/镜像不可达时 sync 会在 embedding 下载上卡数十秒；本地演示可跳过。
+    if os.environ.get("SKIP_PRODUCT_KNOWLEDGE_SYNC", "").strip().lower() in ("1", "true", "yes"):
+        print("[Startup] SKIP_PRODUCT_KNOWLEDGE_SYNC=1，跳过商品知识 RAG 同步")
+    else:
+        await _sync_product_knowledge_on_startup()
     # 周期任务随网关宿主(ADR-0007:Temporal 执行路线退役后,scheduler 的唯一
     # 宿主)—— outbox 对账 / 接管释放 / 坏例摘要。dev:all 从此自带对账兜底,
     # 不再依赖单独的 worker 进程(旧痛点:审批批了没反应,对账根本没人跑)。

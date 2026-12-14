@@ -20,8 +20,18 @@ from ..rag.knowledge_files import default_knowledge_dir, load_knowledge_chunks
 from .session import _engine
 
 
+_SEED_SKIP_EMBED_LOGGED = False
+
+
 async def _embed(text_value: str) -> str | None:
     """向量化(走统一入口,随 AI_EMBEDDING_PROVIDER 切换);失败降级为 NULL 不阻断种子。"""
+    # 本地演示：HF 不可达时跳过 embedding，避免每条数据重试数十秒。
+    if os.environ.get("SEED_SKIP_EMBEDDING", "").strip().lower() in ("1", "true", "yes"):
+        global _SEED_SKIP_EMBED_LOGGED
+        if not _SEED_SKIP_EMBED_LOGGED:
+            print("[PG Seed] SEED_SKIP_EMBEDDING=1，向量存 NULL")
+            _SEED_SKIP_EMBED_LOGGED = True
+        return None
     try:
         return json.dumps(await get_embedding_model().aembed_query(text_value))
     except Exception as err:

@@ -21,8 +21,9 @@ def _get_client():
     if _client is None:
         import redis.asyncio as aioredis
 
+        extra = {} if "protocol=" in settings.redis_url else {"protocol": 2}
         _client = aioredis.from_url(
-            settings.redis_url, socket_timeout=0.5, decode_responses=True,
+            settings.redis_url, socket_timeout=0.5, decode_responses=True, **extra,
         )
     return _client
 
